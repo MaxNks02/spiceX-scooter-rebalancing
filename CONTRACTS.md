@@ -45,7 +45,7 @@ class Graph:
 
 # optimizer/optimize.py  (To Chi Nian)
 def plan(case, graph, method="sa", seed=0, on_progress=None) -> dict
-    # solution of section 2 WITHOUT edge_ids; method: construct / hc / sa / ga
+    # solution of section 2 WITHOUT edge_ids; method: construct / hc / sa / tabu / ga
     # on_progress(iteration, km, makespan, routes) is called on every improvement
 
 # navigator/simulate.py  (Grigorii)
@@ -75,10 +75,14 @@ The output of the evaluator (`python experiments/solve.py <case> --metrics out.j
 
 | Request | Answer |
 |---|---|
+| `GET /cases` | case ids grouped by level |
 | `GET /case/{id}` | the case json |
-| `POST /solve {case_id, method}` | timeline (section 4) |
-| `POST /block {case_id, method, edge_id, at_minute}` | adds a closure of both directions at that minute, solves again, returns the new timeline |
-| `WS /progress?case_id=&method=` | stream of `{iteration, km, makespan, routes}` from To Chi Nian's `on_progress` |
+| `POST /solve {case_id, method}` | timeline (section 4); method: greedy / construct / hc / sa / tabu / ga |
+| `POST /block {case_id, method, edge_id or edge_ids, at_minute, closures}` | adds closures of both directions at that minute (`closures` = earlier ones), solves again, returns the new timeline; 409 when a road has no detour |
+| `POST /optimize {case_id, method}` | snapshots `{iteration, km, makespan, routes}` from To Chi Nian's `on_progress` |
+| `GET /astar?case_id=&src=&dst=&closed=` | A* and Dijkstra paths with expanded nodes in order |
+| `GET /astar_stats?case_id=` | average expanded nodes of A* and Dijkstra over all zone pairs |
+| `GET /summary` | per level and method numbers from `experiments/out/runs.csv` |
 
 ## 6. How results are compared (shared rules, `benchmarks/uniform_rules_for_everyone.txt`)
 

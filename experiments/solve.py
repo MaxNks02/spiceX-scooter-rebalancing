@@ -12,7 +12,7 @@ from navigator.simulate import simulate
 from optimizer.optimize import plan
 from experiments.route_sheet import route_sheet
 
-METHODS = ["greedy", "construct", "hc", "sa", "ga"]
+METHODS = ["greedy", "construct", "hc", "sa", "tabu", "ga"]
 
 
 def solve_case(case, method="sa", seed=0):
