@@ -24,7 +24,7 @@
     <div id="busy" hidden><i class="spin"></i><span id="busyText"></span></div>
     <div class="seg" role="radiogroup" aria-label="View">
       <button id="view2d" type="button" role="radio" aria-checked="true" title="Flat map (V)">2D</button>
-      <button id="view3d" type="button" role="radio" aria-checked="false" title="Tilted 3D view (V)">3D</button>
+      <button id="view3d" type="button" role="radio" aria-checked="false" title="Night city (V)">3D</button>
     </div>
     <button id="story" class="demo" type="button" title="Scripted demo (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Demo<kbd>D</kbd></button>
     <button id="theme" class="icon" type="button" aria-label="Switch theme" title="Switch theme">
@@ -69,6 +69,13 @@
       <div class="cap-top"><span id="capStep" class="num"></span><b id="capTitle"></b><span id="capDots"></span><span class="cap-keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd> scenes <kbd>Space</kbd> pause <kbd>Esc</kbd> leave</span></div>
       <p id="capText"></p>
     </div>
+    <div id="cityhud" hidden>
+      <div class="tile"><span>out of place</span><b id="chMissing" class="num">0</b><small id="chMissingOf" class="num"></small></div>
+      <div class="tile"><span>km driven</span><b id="chKm" class="num">0.0</b><small id="chKmOf" class="num"></small></div>
+      <div class="tile"><span>vs greedy</span><b id="chVs" class="num"></b><small id="chVsNote" class="num"></small></div>
+    </div>
+    <ul id="citypips" hidden></ul>
+    <div id="fps" class="num" hidden></div>
     <div id="toasts" aria-live="polite"></div>
   </main>
 
@@ -133,7 +140,9 @@
       <dt><kbd>C</kbd></dt><dd>chaos: close three roads at once</dd>
       <dt><kbd>R</kbd></dt><dd>race: greedy against ours</dd>
       <dt><kbd>D</kbd></dt><dd>scripted demo, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step the scenes</dd>
-      <dt><kbd>V</kbd></dt><dd>flat map or tilted 3D view</dd>
+      <dt><kbd>V</kbd></dt><dd>night city or flat map</dd>
+      <dt><kbd>Q</kbd></dt><dd>city quality: high, medium, low</dd>
+      <dt><kbd>P</kbd></dt><dd>projector contrast for the city</dd>
       <dt><kbd>F</kbd></dt><dd>follow the next van</dd>
       <dt><kbd>1</kbd>&ndash;<kbd>4</kbd></dt><dd>morning, daytime, evening, night</dd>
       <dt><kbd>?</kbd></dt><dd>this help</dd>
@@ -148,6 +157,7 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/echarts.min.js"></script>
 <script src="map.js"></script>
+<script src="city.js"></script>
 <script src="ui.js"></script>
 <script src="player.js"></script>
 <script src="block.js"></script>

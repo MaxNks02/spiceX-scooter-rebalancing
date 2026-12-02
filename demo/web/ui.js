@@ -80,6 +80,7 @@ async function loadCase(id) {
     const c = await api('GET', '/case/' + encodeURIComponent(id));
     if (token !== state.token) return;
     const world = buildWorld(c);
+    cityPrepare(world);
     const keep = sameGraph(state.world, world) && state.sides.length > 0;
     if (keep) {
       world.roads.forEach(r => {
@@ -191,6 +192,7 @@ function buildSidebar() {
     list.append(row);
     return {row, doing, fill, num, done: null};
   });
+  cityPips(side);
   setText('vanCount', side.vans.length + (state.race ? ' · ' + side.method : ''));
   state.feedKey = '';
   renderTotals();
@@ -248,6 +250,7 @@ function updateSidebar(frame, t) {
     }
   });
   renderFeed(side, t);
+  cityHud(frame);
 }
 
 function buildFeed(side) {

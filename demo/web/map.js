@@ -33,7 +33,7 @@ const state = {
   raceDone: false, closedMemo: null, drawError: false, greedy: null, compareToken: 0, hover: null,
   vanEls: [], feedKey: '', feedCount: 0, dragging: false, sliderT: -1, playIcon: null, dash: null,
   mode3d: false, viewKind: 'ortho', views: null, cam: {rx: 90, orbit: 0, grow: 0}, camTween: null,
-  fly: null, follow: null, followZoom: 0, heightTick: 0, traffic: {v: 1}, story: null,
+  fly: null, follow: null, followZoom: 0, heightTick: 0, traffic: {v: 1}, story: null, skin: 'dark', dt: 0,
 };
 
 const $ = id => document.getElementById(id);
@@ -80,7 +80,7 @@ function mix(a, b, f) {
 }
 
 function theme() {
-  return THEMES[state.theme];
+  return THEMES[state.skin];
 }
 
 function trafficColor(f) {
@@ -186,9 +186,10 @@ function views() {
     state.views = {
       ortho: new deck.OrthographicView({id: 'map', flipY: false}),
       orbit: new deck.OrbitView({id: 'map', orbitAxis: 'Z', fovy: 35}),
+      city: new deck.OrbitView({id: 'map', orbitAxis: 'Z', fovy: 50, near: 0.03, far: 400}),
     };
   }
-  return state.views[state.viewKind];
+  return state.views[cityMode() ? 'city' : state.viewKind];
 }
 
 function setView(view) {
@@ -216,6 +217,7 @@ function openCard() {
 }
 
 function homeView(depth) {
+  if (depth && cityMode()) return state.city.pending ? cityAbove() : cityHome();
   const el = state.sides[0].map;
   const card = openCard();
   const pad = state.race ? {top: 40, bottom: 136} : {bottom: 84};
@@ -239,10 +241,14 @@ function homeView(depth) {
 
 function refit() {
   if (!state.world || !state.sides.length) return;
-  state.sides.forEach(s => s.width = s.map.clientWidth);
+  state.sides.forEach(s => {
+    s.width = s.map.clientWidth;
+    s.height = s.map.clientHeight;
+  });
   if (state.camTween && state.camTween.isActive()) return;
   if (state.fly) state.fly.kill();
   state.follow = null;
+  state.city.home = true;
   setView(homeView(state.viewKind === 'orbit'));
 }
 
@@ -264,7 +270,7 @@ function camTo(view, seconds, done) {
     duration: seconds, ease: 'power2.inOut',
     onUpdate: () => {
       const next = Object.assign({}, view, {target: [cam.x, cam.y, 0], zoom: cam.zoom});
-      if (state.viewKind === 'orbit') Object.assign(next, {rotationX: cam.rx, rotationOrbit: cam.orbit, minRotationX: 10, maxRotationX: 90});
+      if (state.viewKind === 'orbit') Object.assign(next, {rotationX: cam.rx, rotationOrbit: cam.orbit, minRotationX: view.minRotationX || 10, maxRotationX: 90});
       setView(next);
     },
     onComplete: done,
@@ -275,7 +281,11 @@ function set3d(on, seconds) {
   if (!state.world || !state.sides.length || on === state.mode3d) return;
   state.mode3d = on;
   state.follow = null;
+  state.city.pending = false;
+  state.city.home = true;
+  state.city.orbit = CITY.orbit;
   if (state.fly) state.fly.kill();
+  if (window.gsap) gsap.killTweensOf(state.cam);
   const time = seconds === undefined ? 1.2 : seconds;
   if (on) {
     state.viewKind = 'orbit';
@@ -314,7 +324,8 @@ function followNext() {
   if (i >= ids.length) return stopFollow();
   if (state.fly) state.fly.kill();
   state.follow = ids[i];
-  state.followZoom = homeView(state.viewKind === 'orbit').zoom + 1.3;
+  state.followZoom = cityMode() ? cityZoom(2.4) : homeView(state.viewKind === 'orbit').zoom + 1.3;
+  state.city.home = false;
   toast(`Following ${ids[i]}`, 'info', i + 1 < ids.length ? 'F: next van · Esc: stop' : 'F or Esc: back to the whole map');
   syncControls();
 }
@@ -322,6 +333,7 @@ function followNext() {
 function stopFollow() {
   if (!state.follow) return;
   state.follow = null;
+  state.city.home = true;
   camTo(homeView(state.viewKind === 'orbit'), 0.9);
   syncControls();
 }
@@ -333,7 +345,12 @@ function followStep(vans) {
   const k = 0.12;
   const x = v.target[0] + (van.pos[0] - v.target[0]) * k;
   const y = v.target[1] + (van.pos[1] - v.target[1]) * k;
-  setView(Object.assign({}, v, {target: [x, y, 0], zoom: v.zoom + (state.followZoom - v.zoom) * k}));
+  const next = Object.assign({}, v, {target: [x, y, 0], zoom: v.zoom + (state.followZoom - v.zoom) * k});
+  if (cityMode()) {
+    next.rotationX = v.rotationX + (16.5 - v.rotationX) * 0.05;
+    next.rotationOrbit = (v.rotationOrbit || 0) + state.dt * 4.5;
+  }
+  setView(next);
 }
 
 function onViewChange(e) {
@@ -342,6 +359,8 @@ function onViewChange(e) {
     if (state.fly) state.fly.kill();
     if (state.camTween) state.camTween.kill();
     state.follow = null;
+    state.city.home = false;
+    state.city.hold = performance.now() + 6000;
   }
   setView(e.viewState);
 }
@@ -353,6 +372,9 @@ function makeDeck(side) {
     viewState: state.view,
     controller: true,
     pickingRadius: 6,
+    useDevicePixels: !state.city.on,
+    deviceProps: {webgl: {antialias: !state.race, preserveDrawingBuffer: false}},
+    onAfterRender: () => cityBloom(side),
     onViewStateChange: onViewChange,
     onHover: info => onHover(side, info),
     getCursor: e => (e.isHovering ? 'pointer' : e.isDragging ? 'grabbing' : 'grab'),
@@ -362,8 +384,9 @@ function makeDeck(side) {
 
 function blankSide(method, pane, map, tip, old, keep) {
   return {
-    method, pane, map, tip, deck: old ? old.deck : null, version: old ? old.version + 1 : 0, viewVersion: -1,
-    tl: null, vans: [], trips: [], visits: [], feed: [], end: 0, ghost: null, width: old ? old.width : 0,
+    method, pane, map, tip, bloom: map.querySelector('canvas.bloom'), deck: old ? old.deck : null,
+    version: old ? old.version + 1 : 0, viewVersion: -1, tl: null, vans: [], trips: [], visits: [], feed: [], end: 0,
+    ghost: null, width: old ? old.width : 0, height: old ? old.height : 0,
     heights: old && keep ? old.heights : {}, flashes: [], ripples: [],
   };
 }
@@ -389,7 +412,10 @@ function layout(methods, keep) {
     const tip = document.createElement('div');
     tip.className = 'tip';
     tip.hidden = true;
-    map.append(tip);
+    const bloom = document.createElement('canvas');
+    bloom.className = 'bloom';
+    bloom.hidden = true;
+    map.append(tip, bloom);
     pane.append(map);
     stage.insertBefore(pane, $('legend'));
     return blankSide(method, pane, map, tip, null);
@@ -443,7 +469,7 @@ function roadLayer() {
   return new deck.PathLayer({
     id: 'roads', data: state.world.roads, getPath: d => d.path, getColor: d => trafficColor(d.f0 + (d.f - d.f0) * m),
     getWidth: 3, widthUnits: 'pixels', capRounded: true, pickable: live, autoHighlight: live,
-    highlightColor: th.hover, onClick: info => onRoad(info.object), updateTriggers: {getColor: state.theme + m},
+    highlightColor: th.hover, onClick: info => onRoad(info.object), updateTriggers: {getColor: state.skin + m},
   });
 }
 
@@ -488,7 +514,7 @@ function countsMoved(side, prev, memo) {
 }
 
 function columnHeight(count) {
-  return count * state.world.cell * 0.1;
+  return count * (cityMode() ? state.city.unit : state.world.cell * 0.1);
 }
 
 function ringPath(z, side) {
@@ -506,7 +532,7 @@ function columnLayers(side, memo) {
   const th = theme();
   const counts = memo.counts;
   const grow = state.cam.grow;
-  const key = memo.key + ':' + state.theme;
+  const key = memo.key + ':' + state.skin;
   const tick = state.heightTick + ':' + grow.toFixed(3);
   const h = z => (side.heights[z.id] ? side.heights[z.id].v : counts[z.id]);
   return [
@@ -519,13 +545,13 @@ function columnLayers(side, memo) {
     }),
     new deck.PathLayer({
       id: 'targets', data: state.world.zones, getPath: d => ringPath(d, side), getColor: th.text.concat(190),
-      getWidth: 2, widthUnits: 'pixels', parameters: ON_TOP, updateTriggers: {getPath: grow.toFixed(3), getColor: state.theme},
+      getWidth: 2, widthUnits: 'pixels', parameters: ON_TOP, updateTriggers: {getPath: grow.toFixed(3), getColor: state.skin},
     }),
     new deck.TextLayer({
       id: 'zone-counts', data: memo.off, getPosition: d => [d.pos[0], d.pos[1], columnHeight(Math.max(h(d), d.target)) * grow + 4],
       getText: d => String(counts[d.id]), getSize: 15, getColor: th.text, getPixelOffset: [0, -12],
       fontFamily: FONT, fontWeight: 700, fontSettings: {sdf: true}, outlineWidth: 4, outlineColor: th.ink,
-      parameters: ON_TOP, updateTriggers: {getText: key, getPosition: tick, getColor: state.theme},
+      parameters: ON_TOP, updateTriggers: {getText: key, getPosition: tick, getColor: state.skin},
     }),
   ];
 }
@@ -533,13 +559,14 @@ function columnLayers(side, memo) {
 function zoneLayers(side, memo) {
   const th = theme();
   const counts = memo.counts;
-  const key = memo.key + ':' + state.theme;
+  const key = memo.key + ':' + state.skin;
   if (state.wave) {
     return [new deck.ScatterplotLayer({
       id: 'zones', data: state.world.zones, getPosition: d => d.pos, getRadius: 7, radiusUnits: 'pixels',
       getFillColor: th.neutral, stroked: true, getLineColor: th.ink, lineWidthUnits: 'pixels', getLineWidth: 2,
       pickable: true, autoHighlight: true, highlightColor: th.hover, onClick: info => onZone(info.object),
-      updateTriggers: {getFillColor: state.theme, getLineColor: state.theme},
+      billboard: state.viewKind === 'orbit', parameters: cityMode() ? ON_TOP : {},
+      updateTriggers: {getFillColor: state.skin, getLineColor: state.skin},
     })];
   }
   if (state.viewKind === 'orbit') return columnLayers(side, memo);
@@ -549,7 +576,7 @@ function zoneLayers(side, memo) {
       getRadius: d => zoneRadius(counts[d.id] - d.target), radiusUnits: 'pixels',
       getFillColor: d => zoneColor(counts[d.id] - d.target), stroked: true, getLineColor: th.ink,
       lineWidthUnits: 'pixels', getLineWidth: 2, pickable: true, onClick: info => onZone(info.object),
-      updateTriggers: {getRadius: key, getFillColor: key, getLineColor: state.theme},
+      updateTriggers: {getRadius: key, getFillColor: key, getLineColor: state.skin},
     }),
     new deck.TextLayer({
       id: 'zone-counts', data: memo.off, getPosition: d => d.pos, getText: d => String(counts[d.id]),
@@ -575,7 +602,7 @@ function planLayer(side) {
   const alpha = theme().plan;
   return new deck.PathLayer({
     id: 'plans', data: side.trips, getPath: d => d.path, getColor: d => d.color.concat(alpha),
-    getWidth: 2, widthUnits: 'pixels', jointRounded: true, updateTriggers: {getColor: state.theme},
+    getWidth: 2, widthUnits: 'pixels', jointRounded: true, updateTriggers: {getColor: state.skin},
   });
 }
 
@@ -629,7 +656,7 @@ function vanLayers(vans) {
     new deck.ScatterplotLayer({
       id: 'van-halo', data: lifted, getPosition: d => d.at, getRadius: 24, radiusUnits: 'pixels',
       getFillColor: d => d.color.concat(th.glow ? 80 : 60), billboard: up,
-      parameters: th.glow ? ADD : ON_TOP, updateTriggers: {getFillColor: state.theme},
+      parameters: th.glow ? ADD : ON_TOP, updateTriggers: {getFillColor: state.skin},
     }),
     new deck.ScatterplotLayer({
       id: 'vans', data: lifted, getPosition: d => d.at, getRadius: 12, radiusUnits: 'pixels',

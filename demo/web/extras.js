@@ -261,11 +261,11 @@ function waveLayers() {
       new deck.ScatterplotLayer({
         id: 'ucs', data: w.ucs.slice(0, nu), getPosition: d => d.pos, getRadius: d => 14 + 8 * pulse(d), radiusUnits: 'pixels',
         filled: false, stroked: true, getLineColor: th.ucs, lineWidthUnits: 'pixels', getLineWidth: 3,
-        updateTriggers: {getRadius: k, getLineColor: state.theme},
+        updateTriggers: {getRadius: k, getLineColor: state.skin},
       }),
       new deck.ScatterplotLayer({
         id: 'astar', data: w.astar.slice(0, na), getPosition: d => d.pos, getRadius: d => 8 + 7 * pulse(d), radiusUnits: 'pixels',
-        getFillColor: th.astar, updateTriggers: {getRadius: k, getFillColor: state.theme},
+        getFillColor: th.astar, updateTriggers: {getRadius: k, getFillColor: state.skin},
       }),
     );
     if (na >= w.astar.length && w.path.length > 1) {
@@ -286,12 +286,12 @@ function waveLayers() {
     new deck.ScatterplotLayer({
       id: 'picks', data: picks, getPosition: d => d.pos, getRadius: 19, radiusUnits: 'pixels',
       filled: false, stroked: true, getLineColor: th.text, lineWidthUnits: 'pixels', getLineWidth: 3,
-      updateTriggers: {getLineColor: state.theme},
+      updateTriggers: {getLineColor: state.skin},
     }),
     new deck.TextLayer({
       id: 'pick-labels', data: picks, getPosition: d => d.pos, getText: d => d.text, getSize: 16,
       getColor: th.text, getPixelOffset: [0, -34], fontFamily: FONT, fontWeight: 700,
-      fontSettings: {sdf: true}, outlineWidth: 4, outlineColor: th.ink, updateTriggers: {getColor: state.theme},
+      fontSettings: {sdf: true}, outlineWidth: 4, outlineColor: th.ink, updateTriggers: {getColor: state.skin},
     }),
   );
   return layers;

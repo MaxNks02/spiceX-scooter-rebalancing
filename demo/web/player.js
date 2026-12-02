@@ -55,19 +55,24 @@ function doingText(x) {
 function vanAt(v, t) {
   let pos = v.start;
   let km = 0;
+  let way = v.legs[0];
   for (const l of v.legs) {
     if (t >= l.r) {
       km += l.km;
       pos = l.b;
+      way = l;
       continue;
     }
     if (t > l.d) {
       const f = (t - l.d) / (l.r - l.d);
       km += l.km * f;
       pos = [l.a[0] + (l.b[0] - l.a[0]) * f, l.a[1] + (l.b[1] - l.a[1]) * f];
+      way = l;
     }
     break;
   }
+  const span = way ? Math.hypot(way.b[0] - way.a[0], way.b[1] - way.a[1]) : 0;
+  const dir = span ? [(way.b[0] - way.a[0]) / span, (way.b[1] - way.a[1]) / span] : [1, 0];
   let load = 0;
   let next = null;
   for (const x of v.visits) {
@@ -79,7 +84,7 @@ function vanAt(v, t) {
   }
   const done = !next && (!v.legs.length || t >= v.finish);
   const doing = next ? doingText(next) : !v.legs.length ? 'idle' : done ? 'done' : 'driving';
-  return {id: v.id, color: v.color, label: v.label, capacity: v.capacity, pos, km, load, doing, done};
+  return {id: v.id, color: v.color, label: v.label, capacity: v.capacity, pos, dir, km, load, doing, done};
 }
 
 function endOf() {
@@ -90,25 +95,34 @@ function ready() {
   return state.world && state.sides.length > 0 && state.sides.every(s => s.tl);
 }
 
+function flatLayers(side, i, vans, memo, t, now) {
+  const live = !state.wave && !state.preview;
+  const layers = [roadLayer(), ...closureLayers(t)];
+  if (live) layers.push(planLayer(side), ...ghostLayers(side, now), ...tripsLayers(side, t));
+  if (state.preview && i === state.main) layers.push(...previewLayers());
+  layers.push(...rippleLayers(side, now), ...zoneLayers(side, memo), flashLayer(side, now));
+  if (state.wave && i === state.main) layers.push(...waveLayers());
+  layers.push(closureIcons(t));
+  if (live) layers.push(popLayer(side, t), ...vanLayers(vans));
+  if (state.story) layers.push(...storyLayers(side, now));
+  return layers;
+}
+
 function draw(now) {
   if (!state.world || !state.sides.length) return;
+  citySkin();
   const t = state.t;
-  const live = !state.wave && !state.preview;
+  const city = cityMode();
   const full = ready();
   const vansOf = state.sides.map(side => side.vans.map(v => vanAt(v, t)));
   if (state.follow) followStep(vansOf[state.main]);
   const frames = state.sides.map((side, i) => {
     const vans = vansOf[i];
     const memo = countsAt(side, t);
-    const layers = [roadLayer(), ...closureLayers(t)];
-    if (live) layers.push(planLayer(side), ...ghostLayers(side, now), ...tripsLayers(side, t));
-    if (state.preview && i === state.main) layers.push(...previewLayers());
-    layers.push(...rippleLayers(side, now), ...zoneLayers(side, memo), flashLayer(side, now));
-    if (state.wave && i === state.main) layers.push(...waveLayers());
-    layers.push(closureIcons(t));
-    if (live) layers.push(popLayer(side, t), ...vanLayers(vans));
-    if (state.story) layers.push(...storyLayers(side, now));
+    const layers = city ? cityLayers(side, i === state.main, vans, memo, t, now) : flatLayers(side, i, vans, memo, t, now);
+    if (!city) side.ground = null;
     const props = {layers};
+    cityProps(side, props);
     if (side.viewVersion !== state.viewVersion) {
       props.views = views();
       props.viewState = state.view;
@@ -131,11 +145,14 @@ function draw(now) {
 function frame(now) {
   const dt = state.last ? Math.min(0.1, (now - state.last) / 1000) : 0;
   state.last = now;
+  state.dt = dt;
+  cityTick(now);
   if (state.playing && !state.busy && state.world) {
     state.t = Math.min(state.end, state.t + dt * (state.rate || SPEEDS[state.speed]));
     if (state.t >= state.end) state.playing = false;
   }
   try {
+    cityCamera(dt, now);
     draw(now);
   } catch (e) {
     if (!state.drawError) toast('Drawing failed', 'bad', e.message);
@@ -240,6 +257,7 @@ function setMethod(m) {
 function toggleTheme() {
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   document.body.classList.toggle('light', state.theme === 'light');
+  state.city.bright = state.theme === 'light';
   state.chartColors = null;
   if (state.chart) chartSet(state.points);
 }
@@ -249,7 +267,8 @@ function escape() {
   if (state.story) return stopStory();
   if (state.follow) return stopFollow();
   if (state.wave) return stopWave();
-  if (!$('opt').hidden) closeOpt();
+  if (!$('opt').hidden) return closeOpt();
+  cityBack();
 }
 
 function onKey(e) {
@@ -264,8 +283,10 @@ function onKey(e) {
   }
   if (!$('keysOverlay').hidden) return;
   if (tag === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
-  if (state.story) return storyKey(e);
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === 'q') return cityCycle();
+  if (key === 'p') return cityBright();
+  if (state.story) return storyKey(e);
   if (key === 'd') return startStory();
   if (key === 'v') return set3d(!state.mode3d);
   if (key === 'f') return followNext();
@@ -349,6 +370,7 @@ async function start() {
   }
   const first = state.ids.has('hard_night_s11') ? 'hard_night_s11' : [...state.ids][0];
   if (first) await loadCase(first);
+  if (state.city.pending) cityIntro();
 }
 
 window.addEventListener('DOMContentLoaded', start);
