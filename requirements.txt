@@ -1,4 +1,7 @@
-# core, solve.py, experiments: only the Python standard library (3.10+)
-# demo server (D):
+# solver, solve.py, run_all.py, summary.py: only the Python standard library (3.10+)
+# charts and experiments: matplotlib
+# demo server: fastapi, uvicorn; demo tests: httpx
 fastapi
 uvicorn
+httpx
+matplotlib
