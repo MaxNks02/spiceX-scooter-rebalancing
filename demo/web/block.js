@@ -50,30 +50,32 @@ function closureLayers(t) {
   const now = performance.now();
   const hot = state.closures.filter(c => c.flash && now - c.flash < 1600).map(c => state.world.byEdge[c.edge_id]).filter(Boolean);
   const pulse = hot.length ? 0.5 + 0.5 * Math.sin(now / 90) : 0;
+  const k = cityMode() ? 1.7 : 1;
   const layers = [
     new deck.PathLayer({
       id: 'closed-glow', data: roads, getPath: d => d.path, getColor: th.closed.concat(55),
-      getWidth: 14, widthUnits: 'pixels', capRounded: true, updateTriggers: {getColor: state.theme},
+      getWidth: 14 * k, widthUnits: 'pixels', capRounded: true, updateTriggers: {getColor: state.skin},
     }),
     new deck.PathLayer({
-      id: 'closed', data: roads, getPath: d => d.path, getColor: th.closed, getWidth: 4, widthUnits: 'pixels',
+      id: 'closed', data: roads, getPath: d => d.path, getColor: th.closed, getWidth: 4 * k, widthUnits: 'pixels',
       extensions: [dashExtension()], getDashArray: [2.2, 1.4], dashJustified: true, pickable: true,
-      updateTriggers: {getColor: state.theme},
+      updateTriggers: {getColor: state.skin},
     }),
   ];
   if (hot.length) {
     layers.unshift(new deck.PathLayer({
       id: 'closed-flash', data: hot, getPath: d => d.path, getColor: th.closed.concat(Math.round(90 + 140 * pulse)),
-      getWidth: 26, widthUnits: 'pixels', capRounded: true, updateTriggers: {getColor: pulse},
+      getWidth: 26 * k, widthUnits: 'pixels', capRounded: true, updateTriggers: {getColor: pulse},
     }));
   }
   return layers;
 }
 
 function closureIcons(t) {
+  const lift = cityMode() ? CITY.sign * state.city.data.u : 0;
   return new deck.IconLayer({
-    id: 'closed-icons', data: closedAt(t).roads, getPosition: d => d.mid, getIcon: () => NO_ENTRY,
-    getSize: 24, sizeUnits: 'pixels', pickable: true, parameters: ON_TOP,
+    id: 'closed-icons', data: closedAt(t).roads, getPosition: d => [d.mid[0], d.mid[1], lift], getIcon: () => NO_ENTRY,
+    getSize: lift ? 30 : 24, sizeUnits: 'pixels', pickable: true, parameters: ON_TOP, updateTriggers: {getPosition: lift},
   });
 }
 
