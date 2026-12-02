@@ -27,3 +27,25 @@ python experiments/summary.py
 ```
 
 `benchmarks/` is the shared benchmark v2, made by another team and used by all teams (see `benchmarks/README.md`).
+
+## Results
+
+We ran all 991 cases (331 easy, 330 medium, 330 hard) with 5 methods, 4955 runs in total, and every solution was complete. Our methods send their own paths (`edge_ids`), greedy is the baseline from `benchmark.py`.
+
+Median km per case:
+
+| level | greedy | construct | hc | sa | tabu | sa vs greedy |
+|---|---:|---:|---:|---:|---:|---:|
+| easy | 17.9 | 15.1 | 10.2 | 8.4 | 10.7 | 51 % fewer km |
+| medium | 70.7 | 38.1 | 29.6 | 24.7 | 28.9 | 65 % fewer km |
+| hard | 214.1 | 91.6 | 73.6 | 63.2 | 69.0 | 70 % fewer km |
+
+"sa vs greedy" is the mean change per case, the same number `experiments/summary.py` prints. Tabu was better than hill climbing on medium and hard, but not on easy, and SA was the best everywhere.
+
+To get the numbers and charts again:
+
+```
+python experiments/run_all.py --methods greedy construct hc sa tabu
+python experiments/summary.py
+python experiments/charts.py
+```
