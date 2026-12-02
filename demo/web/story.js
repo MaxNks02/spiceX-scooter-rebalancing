@@ -91,6 +91,9 @@ function resetScene() {
   hideBanner();
   closeOpt(true);
   syncControls();
+  if (state.camTween) state.camTween.kill();
+  if (state.fly) state.fly.kill();
+  state.follow = null;
   state.rate = 0;
   state.playing = false;
   if (window.gsap) gsap.globalTimeline.resume();
@@ -221,11 +224,17 @@ async function sceneRush(token) {
   caption(`After the morning rush ${misplaced} scooters stand in the wrong place: ${full} zones overflow, ${dry} zones run dry.`);
   if (!state.mode3d) set3d(true, 0.01);
   await sleep(60);
-  const home = homeView(true);
-  setView(Object.assign({}, home, {zoom: home.zoom - 1.4, rotationX: 82, rotationOrbit: -75}));
-  camTo(home, 3.2);
-  state.story.pulse = true;
-  await wait(3400);
+  if (cityMode()) {
+    cityIntro();
+    state.story.pulse = true;
+    await wait(4900);
+  } else {
+    const home = homeView(true);
+    setView(Object.assign({}, home, {zoom: home.zoom - 1.4, rotationX: 82, rotationOrbit: -75}));
+    camTo(home, 3.2);
+    state.story.pulse = true;
+    await wait(3400);
+  }
   if (!alive(token)) return;
   caption(`Red columns are zones with too many scooters, blue rings are zones that are short. ${state.world.c.trucks.length} vans with room for 10 each have to fix it.`);
 }
@@ -309,8 +318,9 @@ async function sceneClosure(token) {
     if (!(await waitFor(() => state.t >= pick.at, token, 20000))) return;
     state.playing = false;
     state.t = pick.at;
-    flyTo(pick.road.mid, 4.5);
-    await wait(700);
+    if (cityMode()) cityLook(pick.road.mid, 1.4);
+    else flyTo(pick.road.mid, 4.5);
+    await wait(cityMode() ? 1300 : 700);
     if (!alive(token)) return;
     const done = await closeRoads([pick.road], 'story');
     if (!alive(token)) return;
@@ -326,6 +336,7 @@ async function sceneClosure(token) {
     if (!alive(token)) return;
     state.rate = 4;
     state.playing = true;
+    if (cityMode()) cityChase(change ? change.id : pick.van.id);
     return;
   }
   throw new Error('no detour found');
@@ -352,7 +363,14 @@ function searchText(stats) {
 
 async function sceneFinal(token) {
   const {greedy, ours} = state.story;
-  const results = await Promise.all([api('GET', '/summary').catch(() => null), searchStats()]);
+  const calm = cityMode() && !!ours;
+  if (calm) {
+    showTimelines([{method: 'sa', tl: ours}]);
+    state.t = state.end;
+    cityPull(6);
+    caption(`The plan is done at minute ${fmt(ours.makespan_minutes, 1)}: ${fmt(ours.distance_km, 1)} km for the whole fleet.`);
+  }
+  const results = await Promise.all([api('GET', '/summary').catch(() => null), searchStats(), calm ? wait(2800) : null]);
   if (!alive(token)) return;
   const [summary, search] = results;
   const card = $('storycard');
