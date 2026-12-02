@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spiceX · live rebalancing</title>
+<link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/inter-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8"/><path d="M8 22 L13.5 13 L18.5 18.5 L24 9"/><circle cx="8" cy="22" r="2.6"/><circle cx="24" cy="9" r="2.6"/></svg>
+      <span>spice<b>X</b></span>
+    </div>
+    <label class="picker"><span class="sr">Case</span><select id="case"></select></label>
+    <span id="caseinfo" class="muted num"></span>
+    <div id="methods" class="seg" role="radiogroup" aria-label="Method"></div>
+    <div id="periods" class="chips" role="radiogroup" aria-label="Period"></div>
+    <div class="spacer"></div>
+    <div id="busy" hidden><i class="spin"></i><span id="busyText"></span></div>
+    <div class="seg" role="radiogroup" aria-label="View">
+      <button id="view2d" type="button" role="radio" aria-checked="true" title="Flat map (V)">2D</button>
+      <button id="view3d" type="button" role="radio" aria-checked="false" title="Tilted 3D view (V)">3D</button>
+    </div>
+    <button id="story" class="demo" type="button" title="Scripted demo (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Demo<kbd>D</kbd></button>
+    <button id="theme" class="icon" type="button" aria-label="Switch theme" title="Switch theme">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+    </button>
+    <button id="keys" class="icon" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
+  </header>
+
+  <main id="stage">
+    <div id="legend">
+      <div><i class="dot surplus"></i>surplus</div>
+      <div><i class="dot deficit"></i>deficit</div>
+      <div><i class="dot target"></i>on target</div>
+      <div><i class="lg-van"></i>van, load inside</div>
+      <div><i class="lg-trail"></i>van trail</div>
+      <div><i class="lg-traffic"></i>slow traffic</div>
+      <div><i class="lg-closed"></i>closed road</div>
+      <div class="only3d"><i class="lg-ring"></i>column: scooters now, ring: target</div>
+    </div>
+    <div id="hint" hidden><kbd>Space</kbd><span>or</span><b>Play</b><span>starts the day at minute 0</span></div>
+    <div id="guide" hidden><span id="guideText"></span><span class="muted">Esc to leave</span></div>
+    <section id="opt" class="card" hidden aria-label="Live optimisation">
+      <div class="card-head"><h3 id="optTitle">Live optimisation</h3><button id="optClose" class="close" type="button" aria-label="Close">&times;</button></div>
+      <div id="optStatus" class="muted"></div>
+      <div id="optChart"></div>
+      <div class="opt-foot"><span id="optIter" class="num muted"></span><b id="optDelta" class="num"></b></div>
+      <div id="optNote" class="muted num"></div>
+    </section>
+    <section id="wavecard" class="card" hidden aria-label="A* wave">
+      <div class="card-head"><h3>A* versus Dijkstra</h3><button id="waveClose" class="close" type="button" aria-label="Close">&times;</button></div>
+      <div class="versus">
+        <div><span><i class="dot astar"></i>A*</span><b id="waveA" class="num">0</b><small>nodes expanded</small></div>
+        <div><span><i class="ring ucs"></i>Dijkstra</span><b id="waveU" class="num">0</b><small>nodes expanded</small></div>
+      </div>
+      <div id="waveNote" class="num"></div>
+    </section>
+    <div id="banner" hidden></div>
+    <div id="hud" hidden><span id="hudLabel"></span><b id="hudValue" class="num"></b></div>
+    <section id="storycard" class="card" hidden></section>
+    <div id="caption" hidden>
+      <div class="cap-top"><span id="capStep" class="num"></span><b id="capTitle"></b><span id="capDots"></span><span class="cap-keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd> scenes <kbd>Space</kbd> pause <kbd>Esc</kbd> leave</span></div>
+      <p id="capText"></p>
+    </div>
+    <div id="toasts" aria-live="polite"></div>
+  </main>
+
+  <footer id="timeline">
+    <button id="play" class="play" type="button" aria-label="Play">
+      <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1"/><rect x="13.5" y="5.5" width="4" height="13" rx="1"/></svg>
+    </button>
+    <div class="clock"><span id="minute" class="num">0.0</span><span class="of num">/ <span id="end">0.0</span> min</span></div>
+    <div class="scrub">
+      <div class="track"><i id="fill"></i></div>
+      <div id="ticks"></div>
+      <input id="time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Minute of the day">
+      <div id="knob" class="knob"><i></i></div>
+    </div>
+    <div class="speed" role="group" aria-label="Speed">
+      <button id="slower" type="button" aria-label="Slower">&minus;</button>
+      <span id="speed" class="num">5 min/s</span>
+      <button id="faster" type="button" aria-label="Faster">+</button>
+    </div>
+  </footer>
+
+  <aside id="side">
+    <section class="kpis">
+      <div class="kpi"><span class="label">km driven</span><b id="km" class="num">0.0</b><span id="kmOf" class="note num"></span></div>
+      <div class="kpi"><span class="label">minute</span><b id="kpiMin" class="num">0.0</b><span id="minOf" class="note num"></span></div>
+      <div class="kpi"><span class="label">scooters missing</span><b id="missing" class="num">0</b><span id="missingOf" class="note num"></span><div class="meter"><i id="missingBar"></i></div></div>
+      <div class="kpi"><span class="label">vs greedy</span><b id="vs" class="num">&hellip;</b><span id="vsNote" class="note num"></span></div>
+    </section>
+    <section class="vans-block">
+      <h2>Vans <span id="vanCount" class="muted num"></span></h2>
+      <ul id="vans"></ul>
+    </section>
+    <section class="feed-block">
+      <h2>Events</h2>
+      <ol id="feed"></ol>
+    </section>
+    <section class="actions">
+      <div class="act-row">
+        <button id="block" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7.5 12h9"/></svg>Block road</span><kbd>B</kbd></button>
+        <button id="chaos" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Chaos</span><kbd>C</kbd></button>
+      </div>
+      <div class="act-row">
+        <button id="race" type="button" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Race</span><kbd>R</kbd></button>
+        <button id="follow" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Follow</span><kbd>F</kbd></button>
+      </div>
+      <div class="act-row">
+        <button id="optimize" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 9M21 17v-5M21 17h-5"/></svg>Live optimisation</span></button>
+        <button id="astar" type="button" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>A* wave</span></button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<div id="keysOverlay" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="keysTitle">
+    <div class="card-head"><h3 id="keysTitle">Keyboard</h3><button id="keysClose" class="close" type="button" aria-label="Close">&times;</button></div>
+    <dl>
+      <dt><kbd>Space</kbd></dt><dd>play / pause</dd>
+      <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>slower / faster</dd>
+      <dt><kbd>B</kbd></dt><dd>block a road on a van's path</dd>
+      <dt><kbd>C</kbd></dt><dd>chaos: close three roads at once</dd>
+      <dt><kbd>R</kbd></dt><dd>race: greedy against ours</dd>
+      <dt><kbd>D</kbd></dt><dd>scripted demo, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step the scenes</dd>
+      <dt><kbd>V</kbd></dt><dd>flat map or tilted 3D view</dd>
+      <dt><kbd>F</kbd></dt><dd>follow the next van</dd>
+      <dt><kbd>1</kbd>&ndash;<kbd>4</kbd></dt><dd>morning, daytime, evening, night</dd>
+      <dt><kbd>?</kbd></dt><dd>this help</dd>
+      <dt><kbd>Esc</kbd></dt><dd>close a card, stop following, leave the demo or the A* wave</dd>
+      <dt>click a road</dt><dd>close it at the current minute</dd>
+      <dt>click two zones</dt><dd>start and goal of the A* wave</dd>
+    </dl>
+  </div>
+</div>
+
+<script src="vendor/deck.min.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/echarts.min.js"></script>
+<script src="map.js"></script>
+<script src="ui.js"></script>
+<script src="player.js"></script>
+<script src="block.js"></script>
+<script src="race.js"></script>
+<script src="extras.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
