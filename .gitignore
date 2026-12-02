@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+.env
+experiments/out/
+demo/web/data/
+benchmarks/results/
+.claude/
+CLAUDE.md

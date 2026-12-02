@@ -1,0 +1,4 @@
+# core, solve.py, experiments: only the Python standard library (3.10+)
+# demo server (D):
+fastapi
+uvicorn
