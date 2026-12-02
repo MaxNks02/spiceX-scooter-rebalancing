@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Shared benchmark self-test
+        run: python -m unittest discover -s benchmarks -p "test_*.py"
+      - name: Our tests
+        run: python -m unittest discover -v
+      - name: Quick run (40 cases, every method that exists)
+        run: python experiments/run_all.py --methods greedy construct --limit 40
